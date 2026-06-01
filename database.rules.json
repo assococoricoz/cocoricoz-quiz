@@ -1,17 +1,33 @@
 {
   "rules": {
+    "questions": {
+      ".read": true,
+      ".write": true,
+      "$id": {
+        ".validate": "newData.hasChildren(['text', 'options', 'correct', 'category']) || newData.val() === null",
+        "text":       { ".validate": "newData.isString() && newData.val().length >= 1" },
+        "correct":    { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+        "category":   { ".validate": "newData.isString() && newData.val().length >= 1" },
+        "difficulty": { ".validate": "newData.isString()" },
+        "lang":       { ".validate": "newData.isString()" }
+      }
+    },
+    "quizzes": {
+      ".read": true,
+      ".write": true,
+      "$id": {
+        ".validate": "newData.hasChildren(['title', 'questionIds']) || newData.val() === null",
+        "title": { ".validate": "newData.isString() && newData.val().length >= 1" }
+      }
+    },
+    "events": {
+      ".read": true,
+      ".write": true
+    },
     "quizData": {
       "$type": {
         ".read": true,
-        ".write": true,
-        "questions": {
-          "$id": {
-            ".validate": "newData.hasChildren(['question', 'options', 'correct', 'category'])",
-            "question":  { ".validate": "newData.isString() && newData.val().length >= 3" },
-            "correct":   { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
-            "category":  { ".validate": "newData.isString() && newData.val().length >= 1" }
-          }
-        }
+        ".write": true
       }
     },
     "sessions": {
