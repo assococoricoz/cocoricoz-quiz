@@ -300,15 +300,30 @@ function ComposeTab({ allQuestions, showToast, onQuizSaved }) {
     setGenerated(result.sort(() => Math.random() - 0.5));
   };
 
+  const [saveError, setSaveError] = useState('');
+
   const handleSave = async (questionIds) => {
-    if (!title.trim()) { showToast('❌ Donne un titre au quiz !'); return; }
-    if (questionIds.length === 0) { showToast('❌ Sélectionne au moins une question !'); return; }
+    setSaveError('');
+    if (!title.trim()) {
+      setSaveError('❌ Entre un titre pour le quiz (ex: "Soirée Juin 2026")');
+      return;
+    }
+    if (questionIds.length === 0) {
+      setSaveError('❌ Sélectionne au moins une question.');
+      return;
+    }
     setSaving(true);
-    await saveQuiz({ title: title.trim(), questionIds, lang: 'both', difficulty: 'mixed', questionCount: questionIds.length });
-    setSaving(false);
-    setTitle(''); setSelected(new Set()); setGenerated(null);
-    showToast('✅ Quiz sauvegardé !');
-    onQuizSaved();
+    try {
+      await saveQuiz({ title: title.trim(), questionIds, lang: 'both', difficulty: 'mixed', questionCount: questionIds.length });
+      setTitle(''); setSelected(new Set()); setGenerated(null);
+      showToast('✅ Quiz sauvegardé !');
+      onQuizSaved();
+    } catch (e) {
+      console.error('saveQuiz error:', e);
+      setSaveError('❌ Erreur Firebase : ' + (e?.message || 'réessaie'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -354,8 +369,13 @@ function ComposeTab({ allQuestions, showToast, onQuizSaved }) {
               </div>
             ))}
           </div>
-          <button onClick={() => handleSave([...selected])} disabled={saving || selected.size === 0 || !title.trim()} style={{ width: '100%', padding: '14px', borderRadius: 12, background: (selected.size > 0 && title.trim()) ? C.green : '#333', color: 'white', border: 'none', fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: '0.95rem', cursor: 'pointer' }}>
-            {saving ? '⏳...' : `💾 Sauvegarder (${selected.size} questions)`}
+          {saveError && (
+            <div style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '10px 14px', color: '#FCA5A5', fontSize: '0.85rem', fontWeight: 700, marginBottom: 10 }}>
+              {saveError}
+            </div>
+          )}
+          <button onClick={() => handleSave([...selected])} disabled={saving} style={{ width: '100%', padding: '14px', borderRadius: 12, background: C.green, color: 'white', border: 'none', fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: '0.95rem', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1 }}>
+            {saving ? '⏳ Sauvegarde...' : `💾 Sauvegarder${selected.size > 0 ? ` (${selected.size} questions)` : ''}`}
           </button>
         </>
       ) : (
@@ -402,8 +422,13 @@ function ComposeTab({ allQuestions, showToast, onQuizSaved }) {
                   </div>
                 ))}
               </div>
-              <button onClick={() => handleSave(generated.map(q => q._id))} disabled={saving || !title.trim()} style={{ width: '100%', padding: '14px', marginTop: 10, borderRadius: 12, background: title.trim() ? C.green : '#333', color: 'white', border: 'none', fontFamily: 'Outfit,sans-serif', fontWeight: 800, cursor: 'pointer' }}>
-                {saving ? '⏳...' : `💾 Sauvegarder ce quiz`}
+              {saveError && (
+                <div style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '10px 14px', color: '#FCA5A5', fontSize: '0.85rem', fontWeight: 700, marginBottom: 8 }}>
+                  {saveError}
+                </div>
+              )}
+              <button onClick={() => handleSave(generated.map(q => q._id))} disabled={saving} style={{ width: '100%', padding: '14px', marginTop: 4, borderRadius: 12, background: C.green, color: 'white', border: 'none', fontFamily: 'Outfit,sans-serif', fontWeight: 800, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1 }}>
+                {saving ? '⏳ Sauvegarde...' : '💾 Sauvegarder ce quiz'}
               </button>
             </div>
           )}
