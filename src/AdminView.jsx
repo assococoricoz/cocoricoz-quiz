@@ -28,16 +28,53 @@ function Toast({ msg }) {
 
 // ── Question Form Modal ────────────────────────────────────────
 function QuestionFormModal({ initial, onSave, onCancel }) {
-  const [form, setForm] = useState(initial ?? { text: '', options: ['', '', '', ''], correct: 0, category: '', difficulty: 'medium', lang: 'fr' });
+  // Normalize options to always be an array (Firebase may return object)
+  const normalizeOptions = (opts) => {
+    if (!opts) return ['', '', '', ''];
+    if (Array.isArray(opts)) return opts.length === 4 ? opts : ['', '', '', ''].map((_, i) => opts[i] || '');
+    return [0, 1, 2, 3].map(i => opts[i] || '');
+  };
+
+  const [form, setForm] = useState(() => {
+    if (!initial) return { text: '', options: ['', '', '', ''], correct: 0, category: '', difficulty: 'medium', lang: 'fr' };
+    return { ...initial, options: normalizeOptions(initial.options), text: initial.text || initial.question || '' };
+  });
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
   const setOpt = (i, v) => setForm(f => { const o = [...f.options]; o[i] = v; return { ...f, options: o }; });
-  const valid = form.text.trim().length >= 3 && form.options.every(o => o.trim()) && form.category.trim();
 
   const handleSave = async () => {
-    if (!valid) return;
+    setFormError('');
+    // Explicit validation with clear messages
+    if (!form.text.trim() || form.text.trim().length < 3) {
+      setFormError('❌ La question doit faire au moins 3 caractères.');
+      return;
+    }
+    if (!form.category.trim()) {
+      setFormError('❌ La catégorie est obligatoire.');
+      return;
+    }
+    const emptyOpts = form.options.map((o, i) => !o.trim() ? ['A','B','C','D'][i] : null).filter(Boolean);
+    if (emptyOpts.length > 0) {
+      setFormError(`❌ Remplis la réponse ${emptyOpts.join(', ')}.`);
+      return;
+    }
     setSaving(true);
-    await onSave({ text: form.text.trim(), options: form.options.map(o => o.trim()), correct: form.correct, category: form.category.trim(), difficulty: form.difficulty, lang: form.lang });
-    setSaving(false);
+    try {
+      await onSave({
+        text: form.text.trim(),
+        options: form.options.map(o => o.trim()),
+        correct: form.correct,
+        category: form.category.trim(),
+        difficulty: form.difficulty,
+        lang: form.lang,
+      });
+    } catch (e) {
+      setFormError('❌ Erreur Firebase : ' + (e?.message || 'réessaie'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -87,10 +124,16 @@ function QuestionFormModal({ initial, onSave, onCancel }) {
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+        {formError && (
+          <div style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '10px 14px', color: '#FCA5A5', fontSize: '0.85rem', fontWeight: 700, marginBottom: 12 }}>
+            {formError}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
           <button onClick={onCancel} style={{ flex: 1, padding: 12, borderRadius: 10, background: 'transparent', border: `1px solid ${C.border}`, color: C.muted, cursor: 'pointer', fontFamily: 'Outfit,sans-serif', fontWeight: 700 }}>Annuler</button>
-          <button onClick={handleSave} disabled={!valid || saving} style={{ flex: 2, padding: 12, borderRadius: 10, background: valid ? C.green : '#333', color: 'white', border: 'none', cursor: valid ? 'pointer' : 'not-allowed', fontFamily: 'Outfit,sans-serif', fontWeight: 800 }}>
-            {saving ? '⏳...' : '✅ Sauvegarder'}
+          <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: 12, borderRadius: 10, background: C.green, color: 'white', border: 'none', cursor: saving ? 'wait' : 'pointer', fontFamily: 'Outfit,sans-serif', fontWeight: 800, opacity: saving ? 0.7 : 1 }}>
+            {saving ? '⏳ Sauvegarde...' : '✅ Sauvegarder'}
           </button>
         </div>
       </div>
