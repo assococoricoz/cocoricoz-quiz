@@ -117,22 +117,36 @@ function LibraryTab({ allQuestions, onRefresh, showToast }) {
   const categories = [...new Set(allQuestions.map(q => q.category))].sort();
 
   const handleAdd = async (data) => {
-    await addQuestionToBank(data);
-    await onRefresh();
-    setShowForm(false);
-    showToast('✅ Question ajoutée !');
+    try {
+      await addQuestionToBank(data);
+      await onRefresh();
+      setShowForm(false);
+      showToast('✅ Question ajoutée !');
+    } catch (e) {
+      console.error('addQuestion error:', e);
+      showToast('❌ Erreur : ' + (e?.message || 'impossible de sauvegarder'));
+    }
   };
   const handleEdit = async (data) => {
-    await updateQuestionInBank(editing._id, data);
-    await onRefresh();
-    setEditing(null);
-    showToast('✅ Question modifiée !');
+    try {
+      await updateQuestionInBank(editing._id, data);
+      await onRefresh();
+      setEditing(null);
+      showToast('✅ Question modifiée !');
+    } catch (e) {
+      console.error('updateQuestion error:', e);
+      showToast('❌ Erreur : ' + (e?.message || 'impossible de modifier'));
+    }
   };
   const handleDelete = async (id) => {
-    await deleteQuestionFromBank(id);
-    await onRefresh();
-    setConfirmDel(null);
-    showToast('🗑️ Supprimée');
+    try {
+      await deleteQuestionFromBank(id);
+      await onRefresh();
+      setConfirmDel(null);
+      showToast('🗑️ Supprimée');
+    } catch (e) {
+      showToast('❌ Erreur suppression');
+    }
   };
 
   return (

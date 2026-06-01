@@ -172,13 +172,13 @@ export async function seedQuestionsIfEmpty(francoQs, expertQs) {
     const id = generateId();
     batch[id] = { text: q.question, options: q.options, correct: q.correct,
       category: q.category, difficulty: 'medium', lang: 'en',
-      createdAt: Date.now() + i, usedInQuizzes: [] };
+      createdAt: Date.now() + i };
   });
   expertQs.forEach((q, i) => {
     const id = generateId();
     batch[id] = { text: q.question, options: q.options, correct: q.correct,
       category: q.category, difficulty: 'hard', lang: 'fr',
-      createdAt: Date.now() + 10000 + i, usedInQuizzes: [] };
+      createdAt: Date.now() + 10000 + i };
   });
   await set(ref(db, 'questions'), batch);
   return true;
@@ -194,7 +194,7 @@ export async function loadAllQuestions() {
 
 export async function addQuestionToBank(data) {
   const id = generateId();
-  await set(ref(db, `questions/${id}`), { ...data, createdAt: Date.now(), usedInQuizzes: [] });
+  await set(ref(db, `questions/${id}`), { ...data, createdAt: Date.now() });
   return id;
 }
 
