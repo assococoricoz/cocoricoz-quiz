@@ -5,6 +5,7 @@ import {
   startQuestion, revealAnswer, showLeaderboard, nextQuestion, finishGame
 } from './firebase.js';
 import { QUESTION_TIME } from './questions.js';
+import { markQuizPlayed, updateFestivalScoresFromSession, listenToFestivalPlayers } from './firebase.js';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = ['#3B82F6', '#F59E0B', '#22C55E', '#EF4444'];
@@ -124,7 +125,42 @@ function Leaderboard({ players, prevRanks, questionIndex, isLast, onNext, totalQ
 }
 
 // ─── Final Podium ─────────────────────────────────────────────
-function FinalPodium({ players, onBack }) {
+function FinalPodium({ players, festivalPlayers, eventTitle, day, onBack }) {
+  const [showFestival, setShowFestival] = React.useState(false);
+
+  // Festival classement overlay
+  if (showFestival && festivalPlayers) {
+    const sorted = Object.entries(festivalPlayers)
+      .map(([key, p]) => ({ key, ...p }))
+      .sort((a, b) => b.total - a.total);
+    const medals = ['🥇', '🥈', '🥉'];
+    return (
+      <div style={{ minHeight: '100vh', background: 'linear-gradient(160deg, #0D1117 0%, #1a0a2e 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 16px', overflowY: 'auto' }}>
+        <div style={{ width: '100%', maxWidth: 520 }}>
+          <div style={{ textAlign: 'center', marginBottom: 20 }}>
+            <div style={{ fontSize: '2.5rem' }}>🎪</div>
+            <h1 style={{ fontFamily: 'var(--font-display)', color: '#F5A623', fontSize: '1.8rem', margin: '6px 0 2px' }}>Classement Festival</h1>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.82rem', fontWeight: 700 }}>{eventTitle} · Cumul J1+J2</p>
+          </div>
+          {sorted.slice(0, 10).map((p, i) => (
+            <div key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 12, background: i === 0 ? 'rgba(245,166,35,0.12)' : 'rgba(255,255,255,0.04)', border: `1px solid ${i === 0 ? 'rgba(245,166,35,0.3)' : 'rgba(255,255,255,0.05)'}`, marginBottom: 8 }}>
+              <div style={{ width: 36, height: 36, borderRadius: '50%', background: i < 3 ? ['#F59E0B','#9CA3AF','#B45309'][i] : 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '0.9rem', color: 'white', flexShrink: 0 }}>{i < 3 ? medals[i] : i + 1}</div>
+              <div style={{ flex: 1 }}>
+                <p style={{ color: 'white', fontWeight: 800, margin: 0, fontSize: '0.95rem' }}>{p.firstName} {p.lastName}</p>
+                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.72rem', margin: 0 }}>
+                  J1: {p.scoreJ1 || 0} pts {p.playedJ1 ? '✓' : '–'} · J2: {p.scoreJ2 || 0} pts {p.playedJ2 ? '✓' : '–'}
+                </p>
+              </div>
+              <div style={{ fontWeight: 900, color: '#F5A623', fontSize: '1.1rem' }}>{p.total} pts</div>
+            </div>
+          ))}
+          <button onClick={onBack} style={{ marginTop: 20, width: '100%', background: 'rgba(255,255,255,0.08)', color: 'white', padding: '14px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'var(--font-body)', fontWeight: 700, cursor: 'pointer', fontSize: '1rem' }}>← Retour à l'accueil</button>
+        </div>
+      </div>
+    );
+  }
+
+
   const sorted = Object.entries(players || {})
     .map(([id, p]) => ({ id, ...p }))
     .sort((a, b) => b.score - a.score);
@@ -272,27 +308,43 @@ function FinalPodium({ players, onBack }) {
         }}>
           ← Retour à l'accueil
         </button>
+        {festivalPlayers && (
+          <button onClick={() => setShowFestival(true)} style={{ marginTop: 10, width: '100%', background: 'rgba(237,41,57,0.15)', color: '#ED2939', padding: '14px', borderRadius: 12, border: '1px solid rgba(237,41,57,0.4)', fontFamily: 'var(--font-body)', fontSize: '1rem', fontWeight: 800, cursor: 'pointer' }}>
+            🎪 Classement Festival cumulé
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
 // ─── Main HostView ─────────────────────────────────────────────
-export default function HostView({ onBack, questions: QUESTIONS }) {
+export default function HostView({ onBack, questions: QUESTIONS, quizConfig }) {
   const [phase, setPhase] = useState('creating');
   const [code, setCode] = useState('');
   const [session, setSession] = useState(null);
   const [timeLeft, setTimeLeft] = useState(QUESTION_TIME);
+  const [festivalPlayers, setFestivalPlayers] = useState({});
   const timerRef = useRef(null);
   const revealedRef = useRef(false);
   const hostId = useRef(generateId());
-  const prevRanksRef = useRef({}); // { playerId: rankIndex }
+  const prevRanksRef = useRef({});
+  const festivalMode = quizConfig?.festivalMode ?? false;
+  const eventId      = quizConfig?.eventId ?? null;
+  const day          = quizConfig?.day ?? null;
+  const quizId       = quizConfig?.quizId ?? null; // { playerId: rankIndex }
 
   useEffect(() => {
     const c = generateCode();
     setCode(c);
-    createSession(c, hostId.current).then(() => setPhase('lobby'));
+    createSession(c, hostId.current, quizConfig?.quizType ?? 'franco').then(() => setPhase('lobby'));
   }, []);
+
+  // Listen to festival players if in festival mode
+  useEffect(() => {
+    if (!festivalMode || !eventId) return;
+    return listenToFestivalPlayers(eventId, setFestivalPlayers);
+  }, [festivalMode, eventId]);
 
   useEffect(() => {
     if (!code) return;
@@ -313,6 +365,10 @@ export default function HostView({ onBack, questions: QUESTIONS }) {
     } else if (s === 'leaderboard') {
       setPhase('leaderboard');
     } else if (s === 'finished') {
+      if (quizId) markQuizPlayed(quizId).catch(() => {});
+      if (festivalMode && eventId && day) {
+        updateFestivalScoresFromSession(eventId, day, session.players || {}).catch(() => {});
+      }
       setPhase('finished');
     }
   }, [session?.status, session?.currentQuestion]);
@@ -442,7 +498,7 @@ export default function HostView({ onBack, questions: QUESTIONS }) {
           <div style={{ height: '100%', width: `${((currentQ + 1) / QUESTIONS.length) * 100}%`, background: 'linear-gradient(to right, #002395, #ED2939)', borderRadius: 999, transition: 'width 0.5s' }} />
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 20 }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.2rem,3vw,1.7rem)', color: 'white', lineHeight: 1.3, flex: 1, margin: 0 }}>{question.question}</h2>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.2rem,3vw,1.7rem)', color: 'white', lineHeight: 1.3, flex: 1, margin: 0 }}>{question.text || question.question}</h2>
           <TimerRing timeLeft={timeLeft} total={QUESTION_TIME} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 20 }}>
@@ -477,7 +533,7 @@ export default function HostView({ onBack, questions: QUESTIONS }) {
         <style>{`@keyframes fadeIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }`}</style>
         <div style={{ height: 4, background: 'linear-gradient(to right, #002395 33%, white 33% 66%, #ED2939 66%)', borderRadius: 4, marginBottom: 16 }} />
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.1rem,3vw,1.5rem)', color: 'white', marginBottom: 20, lineHeight: 1.3 }}>{question.question}</h2>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.1rem,3vw,1.5rem)', color: 'white', marginBottom: 20, lineHeight: 1.3 }}>{question.text || question.question}</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
             {question.options.map((opt, i) => {
               const isCorrect = i === correct;
@@ -538,7 +594,7 @@ export default function HostView({ onBack, questions: QUESTIONS }) {
   );
 
   // ── FINISHED ──
-  if (phase === 'finished') return <FinalPodium players={players} onBack={onBack} />;
+  if (phase === 'finished') return <FinalPodium players={players} festivalPlayers={festivalMode ? festivalPlayers : null} eventTitle={quizConfig?.eventTitle} day={day} onBack={onBack} />;
 
   return null;
 }

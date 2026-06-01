@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  generateId, sessionExists, joinSession, listenToSession, submitAnswer, loadQuizQuestions
+  generateId, sessionExists, joinSession, listenToSession, submitAnswer, loadQuizQuestions,
+  normalizePlayerKey, checkFestivalPlayer, registerOrGetFestivalPlayer, getEvent
 } from './firebase.js';
 import { QUESTIONS, QUESTION_TIME } from './questions.js';
 import { QUESTIONS_FR } from './questions_fr.js';
@@ -17,6 +18,11 @@ export default function PlayerView({ onBack }) {
   const [phase, setPhase] = useState('joining');
   const [activeQuestions, setActiveQuestions] = useState(QUESTIONS);
   const [name, setName] = useState('');
+  const [lastName, setLastName] = useState('');
+  // Festival mode state
+  const [festivalMode, setFestivalMode]   = useState(false);
+  const [festivalInfo, setFestivalInfo]   = useState(null); // { event, day, playerKey, existingPlayer }
+  const [festivalMsg, setFestivalMsg]     = useState(null); // blocking message (already played)
   const [codeInput, setCodeInput] = useState(() => {
     // Pre-fill code from URL if present (?code=XXXXX)
     const params = new URLSearchParams(window.location.search);
@@ -130,15 +136,56 @@ export default function PlayerView({ onBack }) {
       }
       playerId.current = generateId();
       sessionCode.current = c;
-      const sessionData = await joinSession(c, playerId.current, name.trim());
 
-      // Load questions from Firebase based on session's quizType
-      const quizType = sessionData?.quizType || 'franco';
-      const qs = await loadQuizQuestions(quizType);
+      // Detect festival mode from session
+      const sessionSnap = await import('./firebase.js').then(m => {
+        const { get, ref, getDatabase } = require('firebase/database');
+        return null; // will use sessionData instead
+      }).catch(() => null);
+
+      const sessionData = await joinSession(c, playerId.current, name.trim());
+      const isFestival  = sessionData?.festivalMode ?? false;
+      const evId        = sessionData?.eventId ?? null;
+      const evDay       = sessionData?.day ?? null;
+
+      // Festival mode checks
+      if (isFestival && evId) {
+        const event = await getEvent(evId);
+        const today = new Date().toISOString().split('T')[0];
+        const currentDay = today === event?.dateJ1 ? 'j1' : today === event?.dateJ2 ? 'j2' : evDay;
+        const playerKey  = normalizePlayerKey(name.trim(), lastName.trim());
+        const existing   = await checkFestivalPlayer(evId, playerKey);
+        const alreadyPlayed = existing && (currentDay === 'j1' ? existing.playedJ1 : existing.playedJ2);
+
+        if (alreadyPlayed) {
+          setFestivalMsg({
+            type: 'already_played',
+            name: existing.firstName,
+            score: currentDay === 'j1' ? existing.scoreJ1 : existing.scoreJ2,
+            day: currentDay,
+          });
+          setLoading(false);
+          return;
+        }
+
+        const returningJ2 = existing && currentDay === 'j2' && existing.playedJ1 && !existing.playedJ2;
+        if (returningJ2) {
+          setFestivalMsg({ type: 'returning_j2', name: existing.firstName, scoreJ1: existing.scoreJ1 });
+        }
+
+        // Register player in festival
+        await registerOrGetFestivalPlayer(evId, playerKey, name.trim(), lastName.trim());
+        // Store festival info in player session data
+        setFestivalInfo({ event, day: currentDay, playerKey });
+        setFestivalMode(true);
+      }
+
+      // Load questions
+      const qs = await loadQuizQuestions(sessionData?.quizType || 'franco');
       if (qs && qs.length > 0) setActiveQuestions(qs);
 
       setLoading(false);
-      setPhase('lobby');
+      if (!festivalMsg) setPhase('lobby');
     } catch (err) {
       setError(err.message || 'Erreur de connexion. Réessaie.');
       setLoading(false);
@@ -197,6 +244,23 @@ export default function PlayerView({ onBack }) {
             <div className="tricolor" style={{ maxWidth: 120, margin: '0 auto', borderRadius: 999 }} />
           </div>
 
+          {/* Festival blocking message */}
+          {festivalMsg?.type === 'already_played' && (
+            <div style={{ background: 'rgba(237,41,57,0.1)', border: '1px solid rgba(237,41,57,0.4)', borderRadius: 12, padding: '16px', marginBottom: 12, textAlign: 'center' }}>
+              <div style={{ fontSize: '2rem', marginBottom: 6 }}>🎪</div>
+              <p style={{ color: 'white', fontWeight: 800, margin: '0 0 4px' }}>Tu as déjà joué aujourd'hui !</p>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.85rem', margin: 0 }}>Score {festivalMsg.day.toUpperCase()} : <strong style={{ color: '#F5A623' }}>{festivalMsg.score} pts</strong></p>
+              <button onClick={() => setFestivalMsg(null)} style={{ marginTop: 10, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 8, padding: '8px 16px', color: 'white', cursor: 'pointer', fontWeight: 700, fontFamily: 'Outfit,sans-serif' }}>← Retour</button>
+            </div>
+          )}
+
+          {festivalMsg?.type === 'returning_j2' && (
+            <div style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 12, padding: '14px', marginBottom: 12, textAlign: 'center' }}>
+              <p style={{ color: '#22C55E', fontWeight: 800, margin: '0 0 4px' }}>Bienvenue {festivalMsg.name} ! 🎉</p>
+              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.82rem', margin: 0 }}>Tu avais <strong style={{ color: '#F5A623' }}>{festivalMsg.scoreJ1} pts</strong> samedi — Prêt pour le J2 ?</p>
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
               <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text)', opacity: 0.6, marginBottom: 6, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
@@ -212,6 +276,23 @@ export default function PlayerView({ onBack }) {
                 maxLength={20}
               />
             </div>
+            {/* Nom de famille visible uniquement en mode festival */}
+            {(festivalMode || codeInput.length === 5) && (
+            <div>
+              <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text)', opacity: 0.6, marginBottom: 6, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                Ton nom de famille <span style={{ color: '#F5A623', fontSize: '0.7rem' }}>MODE FESTIVAL</span>
+              </label>
+              <input
+                className="join-input"
+                type="text"
+                placeholder="Dupont, Martin..."
+                value={lastName}
+                onChange={e => setLastName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleJoin()}
+                maxLength={30}
+              />
+            </div>
+            )}
             <div>
               <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text)', opacity: 0.6, marginBottom: 6, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                 Code de la session

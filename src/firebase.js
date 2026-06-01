@@ -159,3 +159,165 @@ export async function submitAnswer(code, playerId, questionIndex, answerIndex, c
 export function listenToSession(code, callback) {
   return onValue(ref(db, `sessions/${code}`), (snap) => { callback(snap.val()); });
 }
+
+// ═══════════════════════════════════════════════════════════════
+// QUESTION BANK
+// ═══════════════════════════════════════════════════════════════
+
+export async function seedQuestionsIfEmpty(francoQs, expertQs) {
+  const snap = await get(ref(db, 'questions'));
+  if (snap.exists() && Object.keys(snap.val()).length > 0) return false;
+  const batch = {};
+  francoQs.forEach((q, i) => {
+    const id = generateId();
+    batch[id] = { text: q.question, options: q.options, correct: q.correct,
+      category: q.category, difficulty: 'medium', lang: 'en',
+      createdAt: Date.now() + i, usedInQuizzes: [] };
+  });
+  expertQs.forEach((q, i) => {
+    const id = generateId();
+    batch[id] = { text: q.question, options: q.options, correct: q.correct,
+      category: q.category, difficulty: 'hard', lang: 'fr',
+      createdAt: Date.now() + 10000 + i, usedInQuizzes: [] };
+  });
+  await set(ref(db, 'questions'), batch);
+  return true;
+}
+
+export async function loadAllQuestions() {
+  const snap = await get(ref(db, 'questions'));
+  if (!snap.exists()) return [];
+  return Object.entries(snap.val())
+    .map(([id, q]) => ({ ...q, _id: id, question: q.text }))
+    .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+}
+
+export async function addQuestionToBank(data) {
+  const id = generateId();
+  await set(ref(db, `questions/${id}`), { ...data, createdAt: Date.now(), usedInQuizzes: [] });
+  return id;
+}
+
+export async function updateQuestionInBank(id, data) {
+  await update(ref(db, `questions/${id}`), data);
+}
+
+export async function deleteQuestionFromBank(id) {
+  await set(ref(db, `questions/${id}`), null);
+}
+
+export async function getQuestionsByIds(ids) {
+  const results = await Promise.all(ids.map(async id => {
+    const s = await get(ref(db, `questions/${id}`));
+    return s.exists() ? { ...s.val(), _id: id, question: s.val().text } : null;
+  }));
+  return results.filter(Boolean);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// QUIZZES
+// ═══════════════════════════════════════════════════════════════
+
+export async function saveQuiz(data) {
+  const id = generateId();
+  await set(ref(db, `quizzes/${id}`), { ...data, createdAt: Date.now(), lastPlayed: null });
+  return id;
+}
+
+export async function loadQuizzes() {
+  const snap = await get(ref(db, 'quizzes'));
+  if (!snap.exists()) return [];
+  return Object.entries(snap.val())
+    .map(([id, q]) => ({ ...q, _id: id }))
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+}
+
+export async function deleteQuizById(id) {
+  await set(ref(db, `quizzes/${id}`), null);
+}
+
+export async function markQuizPlayed(quizId) {
+  await update(ref(db, `quizzes/${quizId}`), { lastPlayed: Date.now() });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EVENTS (Festival mode)
+// ═══════════════════════════════════════════════════════════════
+
+export function normalizePlayerKey(firstName, lastName) {
+  return `${firstName}-${lastName}`
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+export async function createEvent(data) {
+  const id = generateId();
+  await set(ref(db, `events/${id}`), { ...data, status: 'pending', players: {}, createdAt: Date.now() });
+  return id;
+}
+
+export async function loadEvents() {
+  const snap = await get(ref(db, 'events'));
+  if (!snap.exists()) return [];
+  return Object.entries(snap.val())
+    .map(([id, e]) => ({ ...e, _id: id }))
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+}
+
+export async function getEvent(id) {
+  const s = await get(ref(db, `events/${id}`));
+  return s.exists() ? { ...s.val(), _id: id } : null;
+}
+
+export async function checkFestivalPlayer(eventId, playerKey) {
+  const s = await get(ref(db, `events/${eventId}/players/${playerKey}`));
+  return s.exists() ? s.val() : null;
+}
+
+export async function registerOrGetFestivalPlayer(eventId, playerKey, firstName, lastName) {
+  const existing = await checkFestivalPlayer(eventId, playerKey);
+  if (existing) return existing;
+  const data = { firstName, lastName, scoreJ1: 0, scoreJ2: 0, total: 0, playedJ1: false, playedJ2: false };
+  await set(ref(db, `events/${eventId}/players/${playerKey}`), data);
+  return data;
+}
+
+export async function updateFestivalScore(eventId, playerKey, day, score) {
+  const s = await get(ref(db, `events/${eventId}/players/${playerKey}`));
+  const p = s.exists() ? s.val() : { scoreJ1: 0, scoreJ2: 0 };
+  const newJ1 = day === 'j1' ? score : (p.scoreJ1 || 0);
+  const newJ2 = day === 'j2' ? score : (p.scoreJ2 || 0);
+  await update(ref(db, `events/${eventId}/players/${playerKey}`), {
+    [`score${day === 'j1' ? 'J1' : 'J2'}`]: score,
+    [`played${day === 'j1' ? 'J1' : 'J2'}`]: true,
+    total: newJ1 + newJ2,
+  });
+}
+
+export async function updateFestivalScoresFromSession(eventId, day, sessionPlayers) {
+  // Map session players (firstName/lastName stored in their playerData) to festival scores
+  const updates = {};
+  Object.values(sessionPlayers || {}).forEach(p => {
+    if (!p.firstName || !p.lastName) return;
+    const key = normalizePlayerKey(p.firstName, p.lastName);
+    const field = day === 'j1' ? 'scoreJ1' : 'scoreJ2';
+    const playedField = day === 'j1' ? 'playedJ1' : 'playedJ2';
+    updates[`events/${eventId}/players/${key}/${field}`] = p.score || 0;
+    updates[`events/${eventId}/players/${key}/${playedField}`] = true;
+    updates[`events/${eventId}/players/${key}/total`] = (p.score || 0); // will recalc below
+  });
+  if (Object.keys(updates).length > 0) await update(ref(db), updates);
+  // Recalculate totals
+  const snap = await get(ref(db, `events/${eventId}/players`));
+  if (!snap.exists()) return;
+  const recalc = {};
+  Object.entries(snap.val()).forEach(([key, p]) => {
+    recalc[`events/${eventId}/players/${key}/total`] = (p.scoreJ1 || 0) + (p.scoreJ2 || 0);
+  });
+  if (Object.keys(recalc).length > 0) await update(ref(db), recalc);
+}
+
+export function listenToFestivalPlayers(eventId, callback) {
+  return onValue(ref(db, `events/${eventId}/players`), snap => callback(snap.val() ?? {}));
+}
