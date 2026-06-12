@@ -29,7 +29,7 @@ export const QUESTIONS = [
   { id: 18, category: "🏛️ History", question: "Which French woman was the first to receive a Nobel Prize?", options: ["Simone de Beauvoir", "Simone Veil", "Marie Curie", "Colette"], correct: 2 },
 
   // 🦘 France & Australia
-  { id: 19, category: "🦘 France & Australia", question: "Which Australian city has the largest French-speaking community?", options: ["Brisbane", "Sydney", "Melbourne", "Perth"], correct: 2 },
+  { id: 19, category: "🦘 France & Australia", question: "Which Pacific archipelago was jointly administered by France and the UK until its independence in 1980?", options: ["Fiji", "Vanuatu", "Tonga", "Solomon Islands"], correct: 1 },
   { id: 20, category: "🦘 France & Australia", question: "Which French territory is located in the Pacific, close to Australia?", options: ["Réunion", "New Caledonia", "Saint-Pierre-et-Miquelon", "French Polynesia"], correct: 1 },
   { id: 21, category: "🦘 France & Australia", question: "Which French explorer mapped the Australian coastline in the early 19th century?", options: ["La Pérouse", "Nicolas Baudin", "Bougainville", "Dumont d'Urville"], correct: 1 },
   { id: 22, category: "🦘 France & Australia", question: "How many states and territories does Australia have in total?", options: ["4", "6", "8", "10"], correct: 2 },

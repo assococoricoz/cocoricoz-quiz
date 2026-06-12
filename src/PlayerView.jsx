@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  generateId, sessionExists, joinSession, listenToSession, submitAnswer, loadQuizQuestions,
+  generateId, sessionExists, joinSession, listenToSession, submitAnswer,
   normalizePlayerKey, checkFestivalPlayer, registerOrGetFestivalPlayer, getEvent
 } from './firebase.js';
 import { QUESTIONS, QUESTION_TIME } from './questions.js';
-import { QUESTIONS_FR } from './questions_fr.js';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = ['var(--opt-a)', 'var(--opt-b)', 'var(--opt-c)', 'var(--opt-d)'];
@@ -137,12 +136,6 @@ export default function PlayerView({ onBack }) {
       playerId.current = generateId();
       sessionCode.current = c;
 
-      // Detect festival mode from session
-      const sessionSnap = await import('./firebase.js').then(m => {
-        const { get, ref, getDatabase } = require('firebase/database');
-        return null; // will use sessionData instead
-      }).catch(() => null);
-
       const sessionData = await joinSession(c, playerId.current, name.trim());
       const isFestival  = sessionData?.festivalMode ?? false;
       const evId        = sessionData?.eventId ?? null;
@@ -180,9 +173,8 @@ export default function PlayerView({ onBack }) {
         setFestivalMode(true);
       }
 
-      // Load questions
-      const qs = await loadQuizQuestions(sessionData?.quizType || 'franco');
-      if (qs && qs.length > 0) setActiveQuestions(qs);
+      // Use the exact question set the host launched, so player and host stay in sync
+      if (sessionData?.questions && sessionData.questions.length > 0) setActiveQuestions(sessionData.questions);
 
       setLoading(false);
       if (!festivalMsg) setPhase('lobby');
@@ -191,12 +183,6 @@ export default function PlayerView({ onBack }) {
       setLoading(false);
       return;
     }
-
-    // Start listening
-    const unsub = listenToSession(c, (data) => {
-      setSession(data);
-    });
-    // Store unsub in ref if needed
   };
 
   const handleAnswer = async (answerIndex) => {

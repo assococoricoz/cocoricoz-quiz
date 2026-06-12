@@ -594,7 +594,9 @@ export default function AdminView({ onBack, onLaunchQuiz }) {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([refreshQuestions(), refreshQuizzes()]).then(() => setLoading(false));
+    Promise.all([refreshQuestions(), refreshQuizzes()])
+      .catch(err => showToast(`❌ ${err.message}`))
+      .finally(() => setLoading(false));
   }, []);
 
   const TABS = [

@@ -9,14 +9,14 @@ export const QUESTIONS_FR = [
   { id: 4, category: "🏛️ Histoire", question: "Quel empire français a duré de 1852 à 1870 ?", options: ["Premier Empire", "Second Empire", "Empire Colonial", "Empire Napoléonien"], correct: 1 },
 
   // 📚 Littérature
-  { id: 5, category: "📚 Littérature", question: "Quel est le premier mot du roman « L'Étranger » d'Albert Camus ?", options: ["Hier", "Aujourd'hui", "Maman", "Il"], correct: 2 },
+  { id: 5, category: "📚 Littérature", question: "Quel est le premier mot du roman « L'Étranger » d'Albert Camus ?", options: ["Hier", "Aujourd'hui", "Maman", "Il"], correct: 1 },
   { id: 6, category: "📚 Littérature", question: "Quel prix Nobel de littérature français a refusé le prix en 1964 ?", options: ["Albert Camus", "André Gide", "Jean-Paul Sartre", "François Mauriac"], correct: 2 },
   { id: 7, category: "📚 Littérature", question: "De quelle région est originaire Cyrano de Bergerac, le personnage d'Edmond Rostand ?", options: ["Gascogne", "Normandie", "Bretagne", "Bourgogne"], correct: 0 },
   { id: 8, category: "📚 Littérature", question: "Quel auteur a écrit la série « À la recherche du temps perdu » ?", options: ["Gustave Flaubert", "Émile Zola", "Marcel Proust", "Stendhal"], correct: 2 },
 
   // 🎵 Musique
   { id: 9, category: "🎵 Musique", question: "Qui a composé la « Symphonie Fantastique » ?", options: ["Camille Saint-Saëns", "Hector Berlioz", "Claude Debussy", "Maurice Ravel"], correct: 1 },
-  { id: 10, category: "🎵 Musique", question: "Quel chanteur français est surnommé « Le Grand Barde » ?", options: ["Charles Aznavour", "Gilbert Bécaud", "Georges Brassens", "Jacques Brel"], correct: 2 },
+  { id: 10, category: "🎵 Musique", question: "Quelle chanteuse française était surnommée « La Môme Piaf » ?", options: ["Mireille Mathieu", "Dalida", "Édith Piaf", "Barbara"], correct: 2 },
   { id: 11, category: "🎵 Musique", question: "Quel opéra de Bizet raconte l'histoire d'une cigarière espagnole ?", options: ["Faust", "Manon", "Carmen", "Pelléas et Mélisande"], correct: 2 },
 
   // 🎬 Cinéma
