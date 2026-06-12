@@ -244,8 +244,8 @@ export async function markQuizPlayed(quizId) {
 // EVENTS (Festival mode)
 // ═══════════════════════════════════════════════════════════════
 
-export function normalizePlayerKey(firstName, lastName) {
-  return `${firstName}-${lastName}`
+export function normalizePlayerKey(firstName) {
+  return firstName
     .toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
@@ -275,10 +275,10 @@ export async function checkFestivalPlayer(eventId, playerKey) {
   return s.exists() ? s.val() : null;
 }
 
-export async function registerOrGetFestivalPlayer(eventId, playerKey, firstName, lastName) {
+export async function registerOrGetFestivalPlayer(eventId, playerKey, firstName) {
   const existing = await checkFestivalPlayer(eventId, playerKey);
   if (existing) return existing;
-  const data = { firstName, lastName, scoreJ1: 0, scoreJ2: 0, total: 0, playedJ1: false, playedJ2: false };
+  const data = { firstName, scoreJ1: 0, scoreJ2: 0, total: 0, playedJ1: false, playedJ2: false };
   await set(ref(db, `events/${eventId}/players/${playerKey}`), data);
   return data;
 }
@@ -296,11 +296,11 @@ export async function updateFestivalScore(eventId, playerKey, day, score) {
 }
 
 export async function updateFestivalScoresFromSession(eventId, day, sessionPlayers) {
-  // Map session players (firstName/lastName stored in their playerData) to festival scores
+  // Map session players (by first name) to festival scores
   const updates = {};
   Object.values(sessionPlayers || {}).forEach(p => {
-    if (!p.firstName || !p.lastName) return;
-    const key = normalizePlayerKey(p.firstName, p.lastName);
+    if (!p.name) return;
+    const key = normalizePlayerKey(p.name);
     const field = day === 'j1' ? 'scoreJ1' : 'scoreJ2';
     const playedField = day === 'j1' ? 'playedJ1' : 'playedJ2';
     updates[`events/${eventId}/players/${key}/${field}`] = p.score || 0;

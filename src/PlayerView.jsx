@@ -17,9 +17,7 @@ export default function PlayerView({ onBack }) {
   const [phase, setPhase] = useState('joining');
   const [activeQuestions, setActiveQuestions] = useState(QUESTIONS);
   const [name, setName] = useState('');
-  const [lastName, setLastName] = useState('');
   // Festival mode state
-  const [festivalMode, setFestivalMode]   = useState(false);
   const [festivalInfo, setFestivalInfo]   = useState(null); // { event, day, playerKey, existingPlayer }
   const [festivalMsg, setFestivalMsg]     = useState(null); // blocking message (already played)
   const [codeInput, setCodeInput] = useState(() => {
@@ -146,7 +144,7 @@ export default function PlayerView({ onBack }) {
         const event = await getEvent(evId);
         const today = new Date().toISOString().split('T')[0];
         const currentDay = today === event?.dateJ1 ? 'j1' : today === event?.dateJ2 ? 'j2' : evDay;
-        const playerKey  = normalizePlayerKey(name.trim(), lastName.trim());
+        const playerKey  = normalizePlayerKey(name.trim());
         const existing   = await checkFestivalPlayer(evId, playerKey);
         const alreadyPlayed = existing && (currentDay === 'j1' ? existing.playedJ1 : existing.playedJ2);
 
@@ -167,10 +165,9 @@ export default function PlayerView({ onBack }) {
         }
 
         // Register player in festival
-        await registerOrGetFestivalPlayer(evId, playerKey, name.trim(), lastName.trim());
+        await registerOrGetFestivalPlayer(evId, playerKey, name.trim());
         // Store festival info in player session data
         setFestivalInfo({ event, day: currentDay, playerKey });
-        setFestivalMode(true);
       }
 
       // Use the exact question set the host launched, so player and host stay in sync
@@ -262,23 +259,6 @@ export default function PlayerView({ onBack }) {
                 maxLength={20}
               />
             </div>
-            {/* Nom de famille visible uniquement en mode festival */}
-            {(festivalMode || codeInput.length === 5) && (
-            <div>
-              <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text)', opacity: 0.6, marginBottom: 6, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                Ton nom de famille <span style={{ color: '#F5A623', fontSize: '0.7rem' }}>MODE FESTIVAL</span>
-              </label>
-              <input
-                className="join-input"
-                type="text"
-                placeholder="Dupont, Martin..."
-                value={lastName}
-                onChange={e => setLastName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleJoin()}
-                maxLength={30}
-              />
-            </div>
-            )}
             <div>
               <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text)', opacity: 0.6, marginBottom: 6, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                 Code de la session
