@@ -118,7 +118,7 @@ function Leaderboard({ players, prevRanks, questionIndex, isLast, onNext, totalQ
         fontSize: '1rem', fontWeight: 800, border: 'none', cursor: 'pointer',
         transition: 'background 0.2s',
       }}>
-        {isLast ? '🎊 Voir le podium final !' : `➡️ Question ${questionIndex + 2} / ${QUESTIONS.length}`}
+        {isLast ? '🎊 Voir le podium final !' : `➡️ Question ${questionIndex + 2} / ${totalQuestions}`}
       </button>
     </div>
   );
@@ -337,7 +337,7 @@ export default function HostView({ onBack, questions: QUESTIONS, quizConfig }) {
   useEffect(() => {
     const c = generateCode();
     setCode(c);
-    createSession(c, hostId.current, quizConfig?.quizType ?? 'franco').then(() => setPhase('lobby'));
+    createSession(c, hostId.current, QUESTIONS, quizConfig?.quizType ?? 'franco').then(() => setPhase('lobby'));
   }, []);
 
   // Listen to festival players if in festival mode

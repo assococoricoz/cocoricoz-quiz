@@ -75,10 +75,10 @@ export async function deleteQuestion(type, id) {
 }
 
 // ── Session ───────────────────────────────────────────────────
-export async function createSession(code, hostId, quizType = 'franco') {
+export async function createSession(code, hostId, questions, quizType = 'franco') {
   await set(ref(db, `sessions/${code}`), {
     status: 'lobby', currentQuestion: -1, questionStartTime: 0,
-    hostId, createdAt: Date.now(), quizType,
+    hostId, createdAt: Date.now(), quizType, questions,
   });
 }
 
